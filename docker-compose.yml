@@ -1,0 +1,38 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_listener", "5672"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  servicio-inventario:
+    build: ./servicio-inventario
+    ports:
+      - "8001:8001"
+
+  servicio-pedidos:
+    build: ./servicio-pedidos
+    ports:
+      - "8000:8000"
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      INVENTARIO_URL: http://servicio-inventario:8001
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      servicio-inventario:
+        condition: service_started
+
+  servicio-notificaciones:
+    build: ./servicio-notificaciones
+    environment:
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
